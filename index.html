@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>SellerAI — Карточки WB / Ozon / Авито</title>
-<script src="https://telegram.org"></script>
+<script>document.write('<scr'+'ipt src="https://telegram.org"></scr'+'ipt>');</script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
 body{background:#0f1115;color:#f3f4f6;padding:16px;padding-bottom:80px}
@@ -61,7 +61,6 @@ textarea:focus{border-color:#8b5cf6}
 function getTg() { return window.Telegram?.WebApp; }
 if (getTg()) { getTg().ready(); getTg().expand(); }
 
-const user = getTg()?.initDataUnsafe?.user || { id: 999999, username: 'test_bro' };
 const BASE_FN = location.protocol + '//' + 'calnwljzjvxfliucvdwe.supabase.co/functions/v1/';
 const FN_URL = BASE_FN + 'generate-card';
 const PAY_URL = BASE_FN + 'stars-pay';
@@ -84,7 +83,7 @@ function openShop() { document.getElementById('shopModal').style.display = 'flex
 
 async function buyPack(cnt, stars) {
   const tgApp = getTg();
-  const realUser = tgApp?.initDataUnsafe?.user || user;
+  const realUser = tgApp?.initDataUnsafe?.user || { id: 999999 };
   try {
     const r = await fetch(PAY_URL, {
       method: 'POST',
@@ -118,11 +117,13 @@ async function runAI() {
   const btn = document.getElementById('goBtn');
   btn.disabled = true; btn.innerText = 'Нейросеть колдует...';
 
+  const realUser = getTg()?.initDataUnsafe?.user || { id: 999999, username: 'test_bro' };
+
   try {
     const r = await fetch(FN_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ tg_id: user.id, username: user.username, mode, user_text: txt })
+      body: JSON.stringify({ tg_id: realUser.id, username: realUser.username, mode, user_text: txt })
     });
     const d = await r.json();
     if (d.error === 'NO_CREDITS') {
