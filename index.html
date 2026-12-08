@@ -66,7 +66,9 @@ const tg = window.Telegram?.WebApp;
 if (tg) { tg.ready(); tg.expand(); }
 
 const user = tg?.initDataUnsafe?.user || { id: 999999, username: 'test_bro' };
-const FN_URL = location.protocol + '//' + 'calnwljzjvxfliucvdwe.supabase.co/functions/v1/generate-card';
+const BASE_FN = location.protocol + '//' + 'calnwljzjvxfliucvdwe.supabase.co/functions/v1/';
+const FN_URL = BASE_FN + 'generate-card';
+const PAY_URL = BASE_FN + 'stars-pay';
 let mode = 'card';
 
 const placeholders = {
@@ -83,7 +85,29 @@ function setMode(el) {
 }
 
 function openShop() { document.getElementById('shopModal').style.display = 'flex'; }
-function buyPack(cnt, stars) { alert('Оплату ' + stars + ' ⭐ прикрутим следующим шагом!'); }
+
+async function buyPack(cnt, stars) {
+  if (!tg?.openInvoice) return alert('Открой приложение внутри Telegram!');
+  try {
+    const r = await fetch(PAY_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'create_invoice', tg_id: user.id, credits: cnt, stars })
+    });
+    const d = await r.json();
+    if (!d.url) return alert('Не удалось создать счёт');
+    tg.openInvoice(d.url, (status) => {
+      if (status === 'paid') {
+        const cur = parseInt(document.getElementById('credits').innerText) || 0;
+        document.getElementById('credits').innerText = cur + cnt;
+        document.getElementById('shopModal').style.display = 'none';
+        alert('Оплата прошла! Начислено +' + cnt + ' попыток 💎');
+      }
+    });
+  } catch (e) {
+    alert('Ошибка оплаты: ' + e.message);
+  }
+}
 
 async function runAI() {
   const txt = document.getElementById('inp').value.trim();
