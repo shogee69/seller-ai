@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>SellerAI — Карточки WB / Ozon / Авито</title>
+<script>
+  const s = document.createElement('script');
+  s.src = location.protocol + '//' + 'telegram.org/js/telegram-web-app.js';
+  document.head.appendChild(s);
+</script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
+body{background:#0f1115;color:#f3f4f6;padding:16px;padding-bottom:80px}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;background:#181b22;padding:12px 16px;border-radius:14px;border:1px solid #262a35}
+.logo{font-weight:800;font-size:18px;background:linear-gradient(90deg,#a855f7,#ec4899);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.bal{background:#252936;padding:6px 12px;border-radius:20px;font-size:13px;font-weight:700;color:#fbbf24;cursor:pointer}
+.tabs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:14px}
+.tab{background:#181b22;border:1px solid #262a35;color:#9ca3af;padding:10px 6px;border-radius:12px;font-size:12px;font-weight:600;text-align:center;cursor:pointer;transition:.2s}
+.tab.active{background:#7c3aed;border-color:#8b5cf6;color:#fff}
+textarea{width:100%;height:120px;background:#181b22;border:1px solid #2d3240;border-radius:14px;padding:12px;color:#fff;font-size:14px;resize:none;outline:none;margin-bottom:12px}
+textarea:focus{border-color:#8b5cf6}
+.btn{width:100%;padding:14px;border:none;border-radius:14px;background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;font-size:15px;font-weight:700;cursor:pointer;transition:.2s}
+.btn:disabled{opacity:.5}
+.res-box{margin-top:16px;background:#181b22;border:1px solid #2d3240;border-radius:14px;padding:14px;display:none}
+.res-text{font-size:14px;line-height:1.5;white-space:pre-wrap;color:#e5e7eb}
+.copy-btn{margin-top:12px;width:100%;padding:10px;background:#252936;border:1px solid #374151;color:#fff;border-radius:10px;font-weight:600;cursor:pointer}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.8);display:none;align-items:center;justify-content:center;padding:16px;z-index:50}
+.modal-card{background:#181b22;border:1px solid #374151;border-radius:18px;padding:20px;width:100%;max-width:360px;text-align:center}
+.pack{background:#232734;border:1px solid #3b4254;border-radius:12px;padding:12px;margin-top:10px;display:flex;justify-content:space-between;align-items:center;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="logo">⚡ SellerAI</div>
+  <div class="bal" onclick="openShop()">💎 <span id="credits">3</span> попыток +</div>
+</div>
+
+<div class="tabs">
+  <div class="tab active" data-mode="card" onclick="setMode(this)">📦 Карточка</div>
+  <div class="tab" data-mode="review" onclick="setMode(this)">💬 На отзыв</div>
+  <div class="tab" data-mode="improve" onclick="setMode(this)">🚀 Улучшить</div>
+</div>
+
+<textarea id="inp" placeholder="Опиши товар: название, материал, цвет, фишки, для кого..."></textarea>
+<button class="btn" id="goBtn" onclick="runAI()">Сгенерировать за 1 💎</button>
+
+<div class="res-box" id="resBox">
+  <div class="res-text" id="resText"></div>
+  <button class="copy-btn" onclick="copyRes()">📋 Скопировать текст</button>
+</div>
+
+<div class="modal" id="shopModal" onclick="if(event.target===this)this.style.display='none'">
+  <div class="modal-card">
+    <h3 style="margin-bottom:6px">Пополнить попытки 💎</h3>
+    <p style="font-size:13px;color:#9ca3af;margin-bottom:14px">1 попытка = готовая SEO-карточка или 3 ответа на отзыв</p>
+    <div class="pack" onclick="buyPack(10, 50)"><span><b>10 генераций</b> (Старт)</span><span style="color:#fbbf24;font-weight:700">50 ⭐</span></div>
+    <div class="pack" onclick="buyPack(30, 120)"><span><b>30 генераций</b> (Хит)</span><span style="color:#fbbf24;font-weight:700">120 ⭐</span></div>
+    <div class="pack" onclick="buyPack(100, 300)"><span><b>100 генераций</b> (Про)</span><span style="color:#fbbf24;font-weight:700">300 ⭐</span></div>
+    <button class="copy-btn" onclick="document.getElementById('shopModal').style.display='none'">Закрыть</button>
+  </div>
+</div>
+
+<script>
+const tg = window.Telegram?.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+
+const user = tg?.initDataUnsafe?.user || { id: 999999, username: 'test_bro' };
+const FN_URL = location.protocol + '//' + 'calnwljzjvxfliucvdwe.supabase.co/functions/v1/generate-card';
+let mode = 'card';
+
+const placeholders = {
+  card: 'Опиши товар: название, материал, характеристики, главные плюсы...',
+  review: 'Вставь сюда текст отзыва покупателя (можно с оценкой)...',
+  improve: 'Вставь своё текущее описание карточки, которое нужно прокачать под SEO...'
+};
+
+function setMode(el) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  mode = el.dataset.mode;
+  document.getElementById('inp').placeholder = placeholders[mode];
+}
+
+function openShop() { document.getElementById('shopModal').style.display = 'flex'; }
+function buyPack(cnt, stars) { alert('Оплату ' + stars + ' ⭐ прикрутим следующим шагом!'); }
+
+async function runAI() {
+  const txt = document.getElementById('inp').value.trim();
+  if (!txt) return alert('Напиши хоть пару слов!');
+  const btn = document.getElementById('goBtn');
+  btn.disabled = true; btn.innerText = 'Нейросеть колдует...';
+
+  try {
+    const r = await fetch(FN_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tg_id: user.id, username: user.username, mode, user_text: txt })
+    });
+    const d = await r.json();
+    if (d.error === 'NO_CREDITS') {
+      document.getElementById('credits').innerText = 0;
+      openShop();
+    } else if (d.error) {
+      alert('Ошибка: ' + d.error);
+    } else {
+      document.getElementById('credits').innerText = d.credits;
+      document.getElementById('resText').innerText = d.reply;
+      document.getElementById('resBox').style.display = 'block';
+    }
+  } catch (e) {
+    alert('Ошибка сети: ' + e.message);
+  }
+  btn.disabled = false; btn.innerText = 'Сгенерировать за 1 💎';
+}
+
+function copyRes() {
+  navigator.clipboard.writeText(document.getElementById('resText').innerText);
+  if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+  alert('Скопировано!');
+}
+</script>
+</body>
+</html>
